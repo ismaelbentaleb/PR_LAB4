@@ -4,6 +4,8 @@ from MapFeature import *
 from EKF import *
 import math
 
+from blockarray import *
+
 class FEKFMBL(GFLocalization, MapFeature):
     """
     Feature Extended Kalman Filter Map based Localization class. Inherits from :class:`GFLocalization.GFLocalization` and :class:`MapFeature.MapFeature`.
@@ -64,6 +66,9 @@ class FEKFMBL(GFLocalization, MapFeature):
         """
 
         # TODO: To be completed by the student
+        hm = self.hm(xk)
+        hf = self.hf(xk)
+        h_mf = np.vstack((hm, hf))        
 
         return h_mf
 
@@ -78,6 +83,9 @@ class FEKFMBL(GFLocalization, MapFeature):
         """
 
         # TODO: To be completed by the student
+        if getattr(self, "has_zm", True):
+            return super().h(xk)
+        return np.zeros((0, 1))
 
         return _hm
 
@@ -93,6 +101,9 @@ class FEKFMBL(GFLocalization, MapFeature):
         """
 
         # TODO: To be completed by the student
+        vij = zfi - hfj
+        Sij = Pfj + Rfi
+        D2_ij = float((vij.T @ np.linalg.inv(Sij) @ vij)[0, 0])
 
         return D2_ij
 
@@ -106,6 +117,8 @@ class FEKFMBL(GFLocalization, MapFeature):
         :return: bolean value indicating if the Mahalanobis distance is smaller than the threshold defined by the confidence level
         """
         # TODO: To be completed by the student
+        threshold = scipy.stats.chi2.ppf(alpha, dof)
+        isCompatible = bool(D2_ij < threshold)
 
         return isCompatible
 
@@ -125,6 +138,30 @@ class FEKFMBL(GFLocalization, MapFeature):
         """
 
         # TODO: To be completed by the student
+        H = []
+        nzf = zf.size // dim
+        nhf = hf.size // dim
+
+        hf_blocks = BlockArray(hf, dim)
+        Phf_blocks = BlockArray(Phf, dim)
+        zf_blocks = BlockArray(zf, dim)
+        Rf_blocks = BlockArray(Rf, dim)
+
+        for j in range(nzf):
+            D2_min = np.inf
+            best_i = None
+            zfj = zf_blocks[[j]]
+            Rfj = Rf_blocks[[j, j]]
+
+            for i in range(nhf):
+                hfi = hf_blocks[[i]]
+                Phfi = Phf_blocks[[i, i]]
+                D2_ij = self.SquaredMahalanobisDistance(hfi, Phfi, zfj, Rfj)
+                if self.IndividualCompatibility(D2_ij, dim, self.alpha) and D2_ij < D2_min:
+                    D2_min = D2_ij
+                    best_i = i
+
+            H.append(best_i)
 
         return H
 
@@ -149,8 +186,19 @@ class FEKFMBL(GFLocalization, MapFeature):
         """
 
         # TODO: To be completed by the student
+        if zf is None or zf.size == 0:
+            self.H = []
+            return self.H
 
-        return H
+        # to predict all the featres of the map we must check every hypothesis
+        self.H = list(range(self.nf))
+        hf = self.hf(xk)
+        Jh = self.Jhfx(xk)
+        Phf = Jh @ Pk @ Jh.T
+
+        self.H = self.ICNN(hf, Phf, zf, Rf, self.zfi_dim)
+
+        return self.H
 
     def Localize(self, xk_1, Pk_1):
         """
@@ -164,6 +212,28 @@ class FEKFMBL(GFLocalization, MapFeature):
         """
 
         # TODO: To be completed by the student
+        
+        # input and prediction
+        uk, Qk = self.GetInput()
+        xk_bar, Pk_bar = self.Prediction(uk, Qk, xk_1, Pk_1)
+
+        # compass and features
+        zm, Rm, Hm, Vm = self.GetMeasurements()
+        zf, Rf = self.GetFeatures()
+
+        # data association and joint stack
+        H = self.DataAssociation(xk_bar, Pk_bar, zf, Rf)
+        zk, Rk, Hk, Vk, znp, Rnp = self.StackMeasurementsAndFeatures(zm, Rm, Hm, Vm, zf, Rf, H)
+
+        # EKF update
+        if zk is not None and zk.size > 0:
+            xk, Pk = self.Update(zk, Rk, xk_bar, Pk_bar, Hk, Vk)
+        else:
+            xk, Pk = xk_bar, Pk_bar
+
+        # elipses and logs
+        self.Log(self.robot.xsk, xk, Pk, xk_bar, zk)
+        self.PlotUncertainty(zf, Rf)
 
         return xk, Pk
 
@@ -189,6 +259,34 @@ class FEKFMBL(GFLocalization, MapFeature):
         """
 
         # TODO: To be completed by the student
+        zp, Rp, Hp, Vp, znp, Rnp = self.SplitFeatures(zf, Rf, H)
+        self.H = Hp
+
+        has_m = zm is not None and zm.size > 0
+        has_p = zp is not None and zp.size > 0
+        self.has_zm = has_m
+
+        if has_m and has_p:
+            zk = np.vstack((zm, zp))
+            Rk = scipy.linalg.block_diag(Rm, Rp)
+            Hf = self.Jhfx(self.xk_bar)
+            Hk = np.vstack((Hm, Hf))
+            Vk = scipy.linalg.block_diag(Vm, Vp)
+        elif has_m:
+            zk = zm
+            Rk = Rm
+            Hk = Hm
+            Vk = Vm
+        elif has_p:
+            zk = zp
+            Rk = Rp
+            Hk = self.Jhfx(self.xk_bar)
+            Vk = Vp
+        else:
+            zk = np.zeros((0, 1))
+            Rk = np.zeros((0, 0))
+            Hk = np.zeros((0, self.xB_dim))
+            Vk = np.zeros((0, 0))
 
         return zk, Rk, Hk, Vk, znp, Rnp
 
@@ -206,6 +304,30 @@ class FEKFMBL(GFLocalization, MapFeature):
         :return: vector of paired feature observations :math:`z_p`, covariance matrix of paired feature observations :math:`R_p`, vector of non-paired feature observations :math:`z_{np}`, covariance matrix of non-paired feature observations :math:`R_{np}`.
         """
         # TODO: To be completed by the student
+        zp = np.zeros((0, 1))
+        Rp_list = []
+        znp = np.zeros((0, 1))
+        Rnp_list = []
+        Hp = []
+
+        if zf is not None and zf.size > 0:
+            zf_blocks = BlockArray(zf, self.zfi_dim)
+            Rf_blocks = BlockArray(Rf, self.zfi_dim)
+
+            for j, map_idx in enumerate(H):
+                zfj = zf_blocks[[j]]
+                Rfj = Rf_blocks[[j, j]]
+                if map_idx is not None:
+                    zp = np.vstack((zp, zfj))
+                    Rp_list.append(Rfj)
+                    Hp.append(map_idx)
+                else:
+                    znp = np.vstack((znp, zfj))
+                    Rnp_list.append(Rfj)
+
+        Rp = scipy.linalg.block_diag(*Rp_list) if len(Rp_list) > 0 else np.zeros((0, 0))
+        Rnp = scipy.linalg.block_diag(*Rnp_list) if len(Rnp_list) > 0 else np.zeros((0, 0))
+        Vp = np.eye(zp.shape[0])
 
         return zp, Rp, Hp, Vp, znp, Rnp
 
@@ -281,7 +403,7 @@ class FEKFMBL(GFLocalization, MapFeature):
 
         """
         # Plot Robot Ellipse
-        robot_ellipse = GetEllipse(self.robot.xsk, self._GetRobotPoseCovariance(self.Pk))
+        robot_ellipse = GetEllipse(self.robot.xsk, self.GetRobotPoseCovariance(self.Pk))
         self.plt_robotEllipse.set_data(robot_ellipse[0], robot_ellipse[1])  # update it
 
         # Plot Robot Trajectory
