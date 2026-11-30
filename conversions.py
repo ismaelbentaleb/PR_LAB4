@@ -1,6 +1,6 @@
 import Feature as f
 import numpy as np
-from math import cos, sin, atan2
+from math import cos, sin, atan2, sqrt
 
 def v2v(v):
     """
@@ -10,7 +10,7 @@ def v2v(v):
     :return: output vector
     """
 
-    pass
+    return np.asarray(v, dtype=float).copy()
 
 def J_v2v(v):
     """
@@ -19,7 +19,7 @@ def J_v2v(v):
     :param v: input vector
     :return: Identity matrix of the same dimensionality as the input vector.
     """
-    pass
+    return np.eye(np.asarray(v).shape[0], dtype=float)
 
 def p2c(p):  # polar to cartesian conversion
     """
@@ -34,7 +34,10 @@ def p2c(p):  # polar to cartesian conversion
     :return: point in cartesian coordinates
     """
 
-    pass
+    rho = float(p[0, 0])
+    theta = float(p[1, 0])
+
+    return np.array([[rho * cos(theta)], [rho * sin(theta)]], dtype=float)
 
 
 def J_p2c(p):  # polar to cartesian conversion
@@ -49,7 +52,12 @@ def J_p2c(p):  # polar to cartesian conversion
     :return: Jacobian matrix :math:`J_{p2c}` (eq. :eq:`eq-Jp2c`)
     """
 
-    pass
+    rho = float(p[0, 0])
+    theta = float(p[1, 0])
+    c = cos(theta)
+    s = sin(theta)
+    
+    return np.array([[c, -rho * s],[s,  rho * c]], dtype=float)
 
 
 def c2p(c):  # cartesian to spherical conversion
@@ -65,7 +73,12 @@ def c2p(c):  # cartesian to spherical conversion
     :return: point in polar coordinates
     """
 
-    pass
+    x = float(c[0, 0])
+    y = float(c[1, 0])
+    rho = sqrt(x * x + y * y)
+    theta = atan2(y, x)
+    
+    return np.array([[rho],[theta]], dtype=float)
 
 
 def J_c2p(c):  # cartesian to spherical conversion
@@ -80,7 +93,12 @@ def J_c2p(c):  # cartesian to spherical conversion
     :return: Jacobian matrix :math:`J_{c2p}` (eq. :eq:`eq-Jc2p`)
     """
 
-    pass
+    x = float(c[0, 0])
+    y = float(c[1, 0])
+    r2 = max(x * x + y * y, 1e-12)
+    r = sqrt(r2)
+
+    return np.array([[x / r,   y / r],[-y / r2, x / r2]], dtype=float)
 
 
 def s2c(s):  # spherical to cartesian conversion
@@ -101,7 +119,13 @@ def s2c(s):  # spherical to cartesian conversion
     :return: point in cartesian coordinates
     """
 
-    pass
+    rho = float(s[0, 0])
+    theta = float(s[1, 0])
+    phi = float(s[2, 0])
+    st, ct = sin(theta), cos(theta)
+    sp, cp = sin(phi), cos(phi)
+
+    return np.array([[rho * st * cp],[rho * st * sp],[rho * ct]], dtype=float)
 
 
 def J_s2c( s):  # spherical to cartesian conversion
@@ -116,7 +140,14 @@ def J_s2c( s):  # spherical to cartesian conversion
     :return: Jacobian matrix :math:`J_{s2c}` (eq. :eq:`eq-Js2c`)
     """
 
-    pass
+    rho = float(s[0, 0])
+    theta = float(s[1, 0])
+    phi = float(s[2, 0])
+    st, ct = sin(theta), cos(theta)
+    sp, cp = sin(phi), cos(phi)
+
+    return np.array([[st * cp, rho * ct * cp, -rho * st * sp],[st * sp, rho * ct * sp,  rho * st * cp],[ct,     -rho * st,       0.0]], dtype=float)
+
 
 
 def c2s(c):  # cartesian to spherical conversion
@@ -132,7 +163,15 @@ def c2s(c):  # cartesian to spherical conversion
     :return: point in spherical coordinates
     """
 
-    pass
+    x = float(c[0, 0])
+    y = float(c[1, 0])
+    z = float(c[2, 0])
+    r_xy = sqrt(x * x + y * y)
+    rho = sqrt(x * x + y * y + z * z)
+    theta = atan2(r_xy, z)
+    phi = atan2(y, x)
+    
+    return np.array([[rho],[theta],[phi]], dtype=float)
 
 
 def J_c2s(c):  # cartesian to spherical conversion
@@ -147,7 +186,15 @@ def J_c2s(c):  # cartesian to spherical conversion
     :return: Jacobian matrix :math:`J_{c2s}` (eq. :eq:`eq-Jc2s`)
     """
 
-    pass
+    x = float(c[0, 0])
+    y = float(c[1, 0])
+    z = float(c[2, 0])
+    r_xy2 = max(x * x + y * y, 1e-12)
+    r_xy = sqrt(r_xy2)
+    rho2 = max(x * x + y * y + z * z, 1e-12)
+    rho = sqrt(rho2)
+    
+    return np.array([[x / rho, y / rho, z / rho], [(x * z) / (rho2 * r_xy),   (y * z) / (rho2 * r_xy),  -r_xy / rho2], [-y / r_xy2, x / r_xy2, 0.0]], dtype=float)
 
 
 

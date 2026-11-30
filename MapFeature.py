@@ -333,6 +333,40 @@ class MapFeature:
 
         return J
 
+class Cartesian2DStoredPolarObservedMapFeature(MapFeature):
+    """
+    2D feature stored in Cartesian coordinates [x, y]^T in the map and observed in Polar coordinates [range, bearing]^T.
+    """
+
+    def s2o(self, v):
+        x, y = v[0, 0], v[1, 0]
+        return np.array([[np.hypot(x, y)], [np.arctan2(y, x)]])
+
+    def o2s(self, v):
+        rho, phi = v[0, 0], v[1, 0]
+        return np.array([[rho * np.cos(phi)], [rho * np.sin(phi)]])
+
+    def J_s2o(self, v):
+        x, y = v[0, 0], v[1, 0]
+        r2 = max(x ** 2 + y ** 2, 1e-12)
+        r = np.sqrt(r2)
+        return np.array([
+            [x / r,  y / r],
+            [-y / r2, x / r2]
+        ])
+
+    def J_o2s(self, v):
+        rho, phi = v[0, 0], v[1, 0]
+        c, s = np.cos(phi), np.sin(phi)
+        return np.array([
+            [c, -rho * s],
+            [s,  rho * c]
+        ])
+
+    def GetFeatures(self):
+        zk, Rk = self.robot.ReadPolar2DFeature()
+        return zk, Rk
+
 
 class Cartesian2DMapFeature(MapFeature):
     """
@@ -354,6 +388,15 @@ class Cartesian2DMapFeature(MapFeature):
         # TODO: To be implemented by the student
         zk, Rk = self.robot.ReadCartesian2DFeature()
 
+        return zk, Rk
+
+class PolarMapFeature(MapFeature):
+    """
+    2D feature stored and observed in Polar coordinates [range, bearing]^T.
+    """
+
+    def GetFeatures(self):
+        zk, Rk = self.robot.ReadPolar2DFeature()
         return zk, Rk
 
 

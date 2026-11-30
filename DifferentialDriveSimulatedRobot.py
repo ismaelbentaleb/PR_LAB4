@@ -215,6 +215,44 @@ class DifferentialDriveSimulatedRobot(SimulatedRobot):
 
         return zsk, Rsk
 
+
+    def ReadPolar2DFeature(self):
+        zsk = np.zeros((0, 1))
+        R_list = []
+
+        if self.k % self.Polar2D_feature_reading_frequency == 0:
+            NxB = Pose3D(self.xsk[0:3, 0:1])
+            BxN = NxB.ominus()
+
+            for NxF in self.M:
+                # Si el mapa está en polar, pasamos NxF a cartesiano para operar en 2D
+                if NxF.shape == (2, 1):
+                    rho_m, phi_m = NxF[0, 0], NxF[1, 0]
+                    NxF_cart = CartesianFeature(np.array([
+                        [rho_m * np.cos(phi_m)],
+                        [rho_m * np.sin(phi_m)]
+                    ]))
+                else:
+                    NxF_cart = CartesianFeature(NxF)
+
+                BxF = NxF_cart.boxplus(BxN)
+                rho = np.linalg.norm(BxF)
+                if rho <= self.Polar2D_max_range:
+                    phi = np.arctan2(BxF[1, 0], BxF[0, 0])
+                    z_polar = np.array([[rho], [phi]])
+                    noise = np.random.multivariate_normal(np.zeros(2), self.Rfp).reshape(2, 1)
+                    zsk = np.vstack((zsk, z_polar + noise))
+                    R_list.append(self.Rfp)
+
+        if len(R_list) > 0:
+            Rsk = scipy.linalg.block_diag(*R_list)
+        else:
+            zsk = np.zeros((0, 1))
+            Rsk = np.zeros((0, 0))
+
+        return zsk, Rsk
+    
+
     def PlotRobot(self):
         """ Updates the plot of the robot at the current pose """
 

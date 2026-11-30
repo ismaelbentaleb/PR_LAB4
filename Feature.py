@@ -204,6 +204,61 @@ class CartesianFeature(Feature,np.ndarray):
         """
         return np.eye(self.shape[0])
 
+class PolarFeature(Feature, np.ndarray):
+    """
+    Polar feature class represented as [range, bearing]^T in 2D.
+    """
+    feature = np.zeros((2, 1))
+
+    def __new__(cls, input_array):
+        assert input_array.shape == (2, 1), "PolarFeature must be of shape (2, 1): [range, angle]^T"
+        obj = np.asarray(input_array, dtype=float).view(cls)
+        obj.feature = obj
+        return obj
+
+    def ToCartesian(self):
+        rho, phi = self[0, 0], self[1, 0]
+        return np.array([[rho * np.cos(phi)], [rho * np.sin(phi)]])
+
+    def J_2c(self):
+        rho, phi = self[0, 0], self[1, 0]
+        c, s = np.cos(phi), np.sin(phi)
+        return np.array([
+            [c, -rho * s],
+            [s,  rho * c]
+        ])
+
+    def boxplus(self, NxB):
+        # Convierte la feature polar en marco B a cartesiano en B, aplica boxplus 2D y devuelve en polar o cartesiano según el mapa
+        BxF_cart = CartesianFeature(self.ToCartesian())
+        NxF_cart = BxF_cart.boxplus(NxB)
+        x, y = NxF_cart[0, 0], NxF_cart[1, 0]
+        return PolarFeature(np.array([[np.hypot(x, y)], [np.arctan2(y, x)]]))
+
+    def J_1boxplus(self, NxB):
+        BxF_cart = CartesianFeature(self.ToCartesian())
+        NxF_cart = BxF_cart.boxplus(NxB)
+        x, y = NxF_cart[0, 0], NxF_cart[1, 0]
+        r2 = max(x ** 2 + y ** 2, 1e-12)
+        r = np.sqrt(r2)
+        J_c2p = np.array([
+            [x / r,  y / r],
+            [-y / r2, x / r2]
+        ])
+        return J_c2p @ BxF_cart.J_1boxplus(NxB)
+
+    def J_2boxplus(self, NxB):
+        BxF_cart = CartesianFeature(self.ToCartesian())
+        NxF_cart = BxF_cart.boxplus(NxB)
+        x, y = NxF_cart[0, 0], NxF_cart[1, 0]
+        r2 = max(x ** 2 + y ** 2, 1e-12)
+        r = np.sqrt(r2)
+        J_c2p = np.array([
+            [x / r,  y / r],
+            [-y / r2, x / r2]
+        ])
+        return J_c2p @ BxF_cart.J_2boxplus(NxB) @ self.J_2c()
+
 if __name__ == '__main__':
 
     NxB3dof = Pose3D(np.array([[5,5,np.pi/2]]).T)
