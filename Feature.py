@@ -14,6 +14,21 @@ class Feature:
     def __init__(BxF, feature):
         BxF.feature = feature
 
+    def _build_F_and_pose(BxF, NxB):
+        """
+        helper function to avoid repeating code
+        """
+        nf = BxF.shape[0]
+        np_dim = NxB.shape[0]
+        F = np.zeros((nf, np_dim))
+        F[:nf, :nf] = np.eye(nf)
+
+        BxF_pose_vec = np.zeros((np_dim, 1))
+        BxF_pose_vec[:nf, 0] = BxF[:nf, 0]
+        BxF_pose = type(NxB)(BxF_pose_vec)
+        
+        return F, BxF_pose
+    
     def boxplus(BxF, NxB):
         """
         Pose-Feature compounding operation:
@@ -129,6 +144,8 @@ class CartesianFeature(Feature,np.ndarray):
         """
 
         # TODO: To be completed by the student
+        F, BxF_pose = BxF._build_F_and_pose(NxB)
+        NxF = CartesianFeature(F @ NxB.oplus(BxF_pose))
 
         return NxF
 
@@ -146,6 +163,8 @@ class CartesianFeature(Feature,np.ndarray):
         """
 
         # TODO: To be completed by the student
+        F, BxF_pose = BxF._build_F_and_pose(NxB)
+        J = F @ NxB.J_1oplus(BxF_pose)
 
         return J
 
@@ -163,6 +182,8 @@ class CartesianFeature(Feature,np.ndarray):
         """
 
         # TODO: To be completed by the student
+        F, BxF_pose = BxF._build_F_and_pose(NxB)
+        J = F @ NxB.J_2oplus() @ F.T
 
         return J
 

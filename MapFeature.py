@@ -52,8 +52,10 @@ class MapFeature:
         :return: vector in the observation representation
         """
         # TODO: To be implemented by the student
+        Observation_representation = v
 
         return Observation_representation
+       
 
     def o2s(self, v):
         """
@@ -65,6 +67,8 @@ class MapFeature:
         :return: vector in the storage representation
         """
         # TODO: To be implemented by the student
+        Storage_representation = v
+
         return Storage_representation
 
     def J_s2o(self, v):
@@ -77,6 +81,7 @@ class MapFeature:
         :return: Jacobian of the conversion function from the storage representation to the observation representation
         """
         # TODO: To be implemented by the student
+        J = np.eye(v.shape[0])
 
         return J
 
@@ -90,6 +95,8 @@ class MapFeature:
         :return: Jacobian of the conversion function from the observation representation to the storage representation
         """
         # TODO: To be implemented by the student
+        J = np.eye(v.shape[0])
+
         return J
 
     def hf(self, xk):  # Observation function for al zf observations
@@ -125,7 +132,13 @@ class MapFeature:
         """
         # TODO: To be implemented by the student
 
+        _hf = np.zeros((0, 1))
+        for Fj in self.H:
+            if Fj is not None:
+                _hf = np.vstack((_hf, self.hfj(xk, Fj)))
+
         return _hf
+    
 
     def Jhfx(self, xk):  # Jacobian wrt x of the feature observation function for all zf observations
         """
@@ -145,6 +158,11 @@ class MapFeature:
         """
 
         # TODO: To be implemented by the student
+        J = np.zeros((0, xk.shape[0]))
+
+        for Fj in self.H:
+            if Fj is not None:
+                J = np.vstack((J, self.Jhfjx(xk, Fj)))
 
         return J
 
@@ -171,6 +189,10 @@ class MapFeature:
         :return: Jacobian of the observation function :meth:`hf` with respect ro the observation noise :math:`v_k` :math:`J_{hfv}=I_{n_{zf}\\times n_{zf}}`
         """
         # TODO: To be implemented by the student
+        num_paired = sum(1 for Fj in self.H if Fj is not None)
+        dim = num_paired * self.zfi_dim
+        J = np.eye(dim)
+
         return J
 
     def hfj(self, xk_bar, Fj):  # Observation function for zf_i and x_Fj
@@ -198,6 +220,12 @@ class MapFeature:
         # h(xk_bar,vk)=(-) xk_bar) [+] x_Fj + vk
 
         # TODO: To be implemented by the student
+
+        NxB = self.Pose(xk_bar[0:self.xBpose_dim])
+        NxFj = self.Feature(self.M[Fj])
+        BxFj = NxFj.boxplus(NxB.ominus())
+        _hfj = self.s2o(BxFj)
+
         return _hfj
 
     def Jhfjx(self, xk, Fj):  # Jacobian wrt x of the observation function for feature observation i
@@ -220,6 +248,16 @@ class MapFeature:
         """
         # J_hfjx = J_s2o @ J_1[+] * J_(-)
         # TODO: To be implemented by the student
+        NxB = self.Pose(xk[0:self.xBpose_dim])
+        NxFj = self.Feature(self.M[Fj])
+        NxB_inv = NxB.ominus()
+        BxFj = NxFj.boxplus(NxB_inv)
+
+        F = np.zeros((self.xBpose_dim, xk.shape[0]))
+        F[:, 0:self.xBpose_dim] = np.eye(self.xBpose_dim)
+
+        J = self.J_s2o(BxFj) @ NxFj.J_1boxplus(NxB_inv) @ NxB.J_ominus() @ F
+
         return J
 
     def g(self, xk, BxFj):  # xBp [+] (BxFj + vk)
@@ -242,6 +280,10 @@ class MapFeature:
         """
 
         # TODO: To be implemented by the student
+        NxB = self.Pose(xk[0:self.xBpose_dim])
+        BxFj_s = self.Feature(self.o2s(BxFj))
+        NxFj = BxFj_s.boxplus(NxB)
+
         return NxFj
 
     def Jgx(self, xk, BxFj):  # Jacobian wrt xk of the inverse sensor model for a single feature observation
@@ -262,6 +304,12 @@ class MapFeature:
         """
 
         # TODO: To be implemented by the student
+        NxB = self.Pose(xk[0:self.xBpose_dim])
+        BxFj_s = self.Feature(self.o2s(BxFj))
+
+        J = np.zeros((self.xF_dim, xk.shape[0]))
+        J[:, 0:self.xBpose_dim] = BxFj_s.J_1boxplus(NxB)
+        
         return J
 
     def Jgv(self, xk, BxFj):
@@ -278,6 +326,11 @@ class MapFeature:
         :return: Jacobian of the inverse observation model :meth:`g` with respect to the observation noise :math:`J_{gv}` (see eq. :eq:`eq-Jgv`).
         """
         # TODO: To be implemented by the student
+        NxB = self.Pose(xk[0:self.xBpose_dim])
+        BxFj_s = self.Feature(self.o2s(BxFj))
+
+        J = BxFj_s.J_2boxplus(NxB) @ self.J_o2s(BxFj)
+
         return J
 
 
@@ -299,6 +352,8 @@ class Cartesian2DMapFeature(MapFeature):
 
         """
         # TODO: To be implemented by the student
+        zk, Rk = self.robot.ReadCartesian2DFeature()
+
         return zk, Rk
 
 

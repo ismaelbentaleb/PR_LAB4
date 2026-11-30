@@ -5,6 +5,9 @@ import scipy
 from roboticstoolbox.mobile.Animations import *
 import numpy as np
 
+from Feature import *
+import scipy.linalg
+
 
 class DifferentialDriveSimulatedRobot(SimulatedRobot):
     """
@@ -187,6 +190,30 @@ class DifferentialDriveSimulatedRobot(SimulatedRobot):
         R_yaw = self.v_yaw_std ** 2
         
         return yaw, R_yaw
+
+    def ReadCartesian2DFeature(self):
+        zsk = np.zeros((0, 1))
+        R_list = []
+        Rfxy = np.diag(np.array([0.5 ** 2, 0.5 ** 2]))
+
+        if self.k % self.xy_feature_reading_frequency == 0:
+            NxB = Pose3D(self.xsk[0:3, 0:1])
+            BxN = NxB.ominus()
+
+            for NxF in self.M:
+                BxF = CartesianFeature(NxF).boxplus(BxN)
+                if np.linalg.norm(BxF) <= self.xy_max_range:
+                    noise = np.random.multivariate_normal(np.zeros(2), Rfxy).reshape(2, 1)
+                    zsk = np.vstack((zsk, BxF + noise))
+                    R_list.append(Rfxy)
+
+        if len(R_list) > 0:
+            Rsk = scipy.linalg.block_diag(*R_list)
+        else:
+            zsk = np.zeros((0, 1))
+            Rsk = np.zeros((0, 0))
+
+        return zsk, Rsk
 
     def PlotRobot(self):
         """ Updates the plot of the robot at the current pose """

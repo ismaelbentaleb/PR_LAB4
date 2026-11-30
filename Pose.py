@@ -220,6 +220,15 @@ class Pose3D(Pose):
         :returns: Evaluation of the :math:`J_{1\\oplus}` Jacobian of the pose compounding operation with respect to the first pose (eq. :eq:`eq-J1oplus3dof`)
         """
         # TODO: To be completed by the student
+        psi = AxB[2, 0]
+        bx = BxC[0, 0]
+        by = BxC[1, 0]
+
+        J1 = np.array([
+            [1.0, 0.0, -bx * sin(psi) - by * cos(psi)],
+            [0.0, 1.0,  bx * cos(psi) - by * sin(psi)],
+            [0.0, 0.0, 1.0]
+        ])
 
         return J1
 
@@ -241,6 +250,13 @@ class Pose3D(Pose):
         :returns: Evaluation of the :math:`J_{2\\oplus}` Jacobian of the pose compounding operation with respect to the second pose (eq. :eq:`eq-J2oplus3dof`)
         """
         # TODO: To be completed by the student
+        psi = AxB[2, 0]
+
+        J2 = np.array([
+            [cos(psi), -sin(psi), 0.0],
+            [sin(psi),  cos(psi), 0.0],
+            [0.0,       0.0,      1.0]
+        ])
 
         return J2
 
@@ -287,5 +303,14 @@ class Pose3D(Pose):
         :returns: Evaluation of the :math:`J_{\\ominus}` Jacobian of the inverse pose compounding operation with respect to the pose (eq. :eq:`eq-Jominus3dof`)
         """
         # TODO: To be completed by the student
+        x = AxB[0, 0]
+        y = AxB[1, 0]
+        psi = AxB[2, 0]
+
+        J = np.array([
+            [-cos(psi), -sin(psi),  x * sin(psi) - y * cos(psi)],
+            [ sin(psi), -cos(psi),  x * cos(psi) + y * sin(psi)],
+            [ 0.0,       0.0,      -1.0]
+        ])
 
         return J
